@@ -1,0 +1,19 @@
+[project]
+name = "personal-finance-dashboard"
+version = "0.1.0"
+description = "Локальный дашборд доходов, расходов и накоплений"
+requires-python = ">=3.11"
+dependencies = [
+    "streamlit>=1.41,<2",
+    "pandas>=2.2,<3",
+    "plotly>=5.24,<7",
+    "openpyxl>=3.1,<4",
+    "xlrd>=2.0,<3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3,<10"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

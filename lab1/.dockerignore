@@ -1,0 +1,17 @@
+.git
+.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.streamlit/
+.env*
+**/.env*
+.finance_dashboard.json
+**/.finance_dashboard.json
+data/
+**/*.[cC][sS][vV]
+**/*.[xX][lL][sS]
+**/*.[xX][lL][sS][xX]
+*.sqlite3*
+.DS_Store
