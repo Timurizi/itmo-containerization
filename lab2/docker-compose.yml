@@ -1,0 +1,60 @@
+services:
+  init:
+    image: ${DASHBOARD_IMAGE:?}
+    pull_policy: never
+    container_name: itmo-finance-init
+    env_file: .env
+    command: ["python", "/bootstrap/seed.py"]
+    volumes:
+      - finance-data:/data
+      - ./shared:/bootstrap:ro
+    networks: [finance]
+    restart: "no"
+
+  dashboard:
+    build:
+      context: ../lab1
+      dockerfile: Dockerfile
+    image: ${DASHBOARD_IMAGE:?}
+    pull_policy: never
+    container_name: itmo-finance-dashboard
+    env_file: .env
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    volumes:
+      - finance-data:/data:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; assert urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3).read().strip() == b'ok'"]
+      interval: 5s
+      timeout: 4s
+      start_period: 20s
+      retries: 12
+    networks: [finance]
+    restart: unless-stopped
+
+  gateway:
+    image: ${GATEWAY_IMAGE:?}
+    container_name: itmo-finance-gateway
+    depends_on:
+      dashboard:
+        condition: service_healthy
+        restart: true
+    ports:
+      - "${PUBLISH_ADDRESS:?}:${PUBLISH_PORT:?}:8080"
+    volumes:
+      - ./shared/default.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/_stcore/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    networks: [finance]
+    restart: unless-stopped
+
+networks:
+  finance:
+    driver: bridge
+
+volumes:
+  finance-data:
