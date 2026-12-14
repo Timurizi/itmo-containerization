@@ -1,0 +1,88 @@
+$ kubectl --context docker-desktop -n itmo-finance get deploy,pod,svc
+NAME                        READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/dashboard   1/1     1            1           2d22h
+deployment.apps/gateway     1/1     1            1           2d22h
+
+NAME                            READY   STATUS    RESTARTS   AGE
+pod/dashboard-6b7cb955c-rqrs6   1/1     Running   0          2d22h
+pod/gateway-5b45db95f6-84jld    1/1     Running   0          2d22h
+
+NAME                TYPE        CLUSTER-IP       EXTERNAL-IP   PORT(S)    AGE
+service/dashboard   ClusterIP   10.107.136.205   <none>        8501/TCP   2d22h
+service/gateway     ClusterIP   10.101.199.103   <none>        8080/TCP   2d22h
+
+$ kubectl --context docker-desktop -n itmo-finance get pods -o 'custom-columns=NAME:.metadata.name,INIT:.status.initContainerStatuses[0].name,STATE:.status.initContainerStatuses[0].state.terminated.reason,EXIT:.status.initContainerStatuses[0].state.terminated.exitCode,IMAGE:.spec.containers[0].image'
+NAME                        INIT     STATE       EXIT     IMAGE
+dashboard-6b7cb955c-rqrs6   seed     Completed   0        itmo-finance-dashboard:lab
+gateway-5b45db95f6-84jld    <none>   <none>      <none>   nginx:1.28.0-alpine
+
+$ kubectl --context docker-desktop -n itmo-finance get pvc -o custom-columns=NAME:.metadata.name,STATUS:.status.phase,CAPACITY:.status.capacity.storage,CLASS:.spec.storageClassName
+NAME           STATUS   CAPACITY   CLASS
+finance-data   Bound    64Mi       hostpath
+
+$ kubectl --context docker-desktop -n itmo-finance logs deployment/dashboard -c seed
+Created /data/statement.csv
+Created /data/.finance_dashboard.json
+
+$ kubectl --context docker-desktop -n itmo-finance get cm
+NAME                           DATA   AGE
+finance-bootstrap-2gcfg9tbc8   2      2d22h
+finance-nginx-5bbm4h5h7k       1      2d22h
+finance-settings-h9d26dgm9g    1      2d22h
+kube-root-ca.crt               1      2d22h
+
+$ kubectl --context docker-desktop -n itmo-finance get pod -L app.kubernetes.io/component,app.kubernetes.io/part-of
+NAME                        READY   STATUS    RESTARTS   AGE     COMPONENT     PART-OF
+dashboard-6b7cb955c-rqrs6   1/1     Running   0          2d22h   application   finance-dashboard
+gateway-5b45db95f6-84jld    1/1     Running   0          2d22h   proxy         finance-dashboard
+
+$ kubectl --context docker-desktop -n itmo-finance get endpointslices
+NAME              ADDRESSTYPE   PORTS   ENDPOINTS   AGE
+dashboard-6pcw2   IPv4          8501    10.1.0.7    2d22h
+gateway-4zlxh     IPv4          8080    10.1.0.6    2d22h
+
+$ kubectl --context docker-desktop -n itmo-finance exec deployment/dashboard -c dashboard -- cat /data/.finance_dashboard.json
+{
+  "statement_path": "/data/statement.csv"
+}
+
+$ kubectl --context docker-desktop -n itmo-finance get deployment -o custom-columns=NAME:.metadata.name,READINESS:.spec.template.spec.containers[0].readinessProbe.httpGet.path,LIVENESS:.spec.template.spec.containers[0].livenessProbe.httpGet.path
+NAME        READINESS         LIVENESS
+dashboard   /_stcore/health   /_stcore/health
+gateway     /_stcore/health   /gateway-health
+
+$ kubectl --context docker-desktop apply --dry-run=server -k lab4
+namespace/itmo-finance unchanged (server dry run)
+configmap/finance-bootstrap-2gcfg9tbc8 unchanged (server dry run)
+configmap/finance-nginx-5bbm4h5h7k unchanged (server dry run)
+configmap/finance-settings-h9d26dgm9g unchanged (server dry run)
+service/dashboard unchanged (server dry run)
+service/gateway unchanged (server dry run)
+persistentvolumeclaim/finance-data unchanged (server dry run)
+deployment.apps/dashboard unchanged (server dry run)
+deployment.apps/gateway unchanged (server dry run)
+
+# В другом терминале запущен kubectl --context docker-desktop -n itmo-finance port-forward service/gateway 18084:8080
+
+$ curl -fsS -w '  HTTP %{http_code}' http://127.0.0.1:18084/gateway-health
+ok
+  HTTP 200
+
+$ curl -fsS -w '  HTTP %{http_code}' http://127.0.0.1:18084/_stcore/health
+ok  HTTP 200
+
+$ kubectl --context docker-desktop -n itmo-finance logs deployment/gateway --tail=300 | grep -oE '"GET /_stcore/stream [^"]+" 101' | tail -1
+"GET /_stcore/stream HTTP/1.1" 101
+
+# Фрагмент журнала локальной сборки из lab1/Dockerfile
+#13 exporting manifest list sha256:1f3b5d7d61ee1c1a4ff8523bcaa3093198c427466cc848ac3a9083f27112592d done
+#13 naming to docker.io/library/itmo-finance-dashboard:lab done
+
+$ kubectl --context docker-desktop -n itmo-finance get pod -l app.kubernetes.io/name=dashboard -o jsonpath='{.items[0].status.containerStatuses[0].imageID}'
+docker-pullable://itmo-finance-dashboard@sha256:1f3b5d7d61ee1c1a4ff8523bcaa3093198c427466cc848ac3a9083f27112592d
+
+$ shasum -a 256 lab4/config/statement.csv
+b2c8e4e17a55977869ef13e8bb0e4f308163e02ce094b32d37a9b0dd41121c12  lab4/config/statement.csv
+
+$ kubectl --context docker-desktop -n itmo-finance exec deployment/dashboard -c dashboard -- sha256sum /data/statement.csv
+b2c8e4e17a55977869ef13e8bb0e4f308163e02ce094b32d37a9b0dd41121c12  /data/statement.csv
