@@ -4,6 +4,7 @@ metadata:
   name: nextcloud-configmap
 data:
   POSTGRES_HOST: postgres-service
+  POSTGRES_DB: nextcloud
   NEXTCLOUD_ADMIN_USER: labadmin
   NEXTCLOUD_TRUSTED_DOMAINS: "127.0.0.1 localhost"
   NEXTCLOUD_UPDATE: "1"
@@ -44,13 +45,22 @@ spec:
         - name: wait-for-postgres
           image: postgres:14
           imagePullPolicy: IfNotPresent
-          envFrom:
-            - configMapRef:
-                name: nextcloud-configmap
-            - configMapRef:
-                name: postgres-configmap
-            - secretRef:
-                name: postgres-secret
+          env:
+            - name: POSTGRES_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: nextcloud-configmap
+                  key: POSTGRES_HOST
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: nextcloud-configmap
+                  key: POSTGRES_DB
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: nextcloud-secret
+                  key: POSTGRES_USER
           command: [sh, -ec]
           args:
             - |
@@ -67,10 +77,6 @@ spec:
           envFrom:
             - configMapRef:
                 name: nextcloud-configmap
-            - configMapRef:
-                name: postgres-configmap
-            - secretRef:
-                name: postgres-secret
             - secretRef:
                 name: nextcloud-secret
           resources:

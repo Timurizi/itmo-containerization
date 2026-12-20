@@ -19,8 +19,8 @@ kubectl_lab3() { kubectl --context docker-desktop -n lab3 "$@"; }
 | Ресурс | Назначение |
 | --- | --- |
 | [PostgreSQL](postgres.yaml) | В ConfigMap осталась только переменная `POSTGRES_DB`. Внутренний Service типа ClusterIP принимает подключения на порту 5432. PostgreSQL хранит данные в томе `emptyDir`. |
-| [Nextcloud](nextcloud.yaml) | В ConfigMap вынесли `POSTGRES_HOST`, `NEXTCLOUD_ADMIN_USER`, `NEXTCLOUD_TRUSTED_DOMAINS`, `NEXTCLOUD_UPDATE` и `ALLOW_EMPTY_PASSWORD`. Service типа NodePort направляет запросы с порта 31080 узла на порт 80 контейнера. |
-| [Kustomize](kustomization.yaml) и [Namespace](namespace.yaml) | Kustomize создаёт два Secret из файлов, указанных в `secretGenerator`. Оба приложения получают `POSTGRES_USER` и `POSTGRES_PASSWORD` из общего Secret. |
+| [Nextcloud](nextcloud.yaml) | В ConfigMap вынесли `POSTGRES_HOST`, `POSTGRES_DB`, `NEXTCLOUD_ADMIN_USER`, `NEXTCLOUD_TRUSTED_DOMAINS`, `NEXTCLOUD_UPDATE` и `ALLOW_EMPTY_PASSWORD`. Service типа NodePort направляет запросы с порта 31080 узла на порт 80 контейнера. |
+| [Kustomize](kustomization.yaml) и [Namespace](namespace.yaml) | Kustomize создаёт два Secret из файлов, указанных в `secretGenerator`. Каждое приложение получает `POSTGRES_USER` и `POSTGRES_PASSWORD` из своего Secret. |
 
 ## 3. Развёртывание
 
